@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fabians To-do</title>
+<meta name="theme-color" content="#bfe3ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="To-do">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--pan:light-dark(#ffffff,#13262f);--ink:light-dark(#13242e,#e4eef1);--mut:light-dark(#5a6a72,#93a8b1);--line:light-dark(#e4e5d8,#21404c);--sea:light-dark(#bfe3ee,#143844);--hl:light-dark(#fff1a1,#4b4210);--hlb:light-dark(#e2bf00,#c9a400);
+--heute:light-dark(#d6127e,#ff5aa8);--woche:light-dark(#b45512,#f39a4f);--monat:light-dark(#1d7c9c,#6fc6e3);--lang:light-dark(#5f6f78,#9fb2bb);--idee:light-dark(#8a7410,#e0c552);--fv:light-dark(#a8551b,#f0a066)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--monat);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.h-heute{--hc:var(--heute)}.h-woche{--hc:var(--woche)}.h-monat{--hc:var(--monat)}.h-lang{--hc:var(--lang)}.h-idee{--hc:var(--idee)}
+.chip{flex:none;min-height:40px;padding:4px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--pan);font-size:14px;font-weight:600;white-space:nowrap}
+.hc{border-color:var(--hc);color:var(--hc)}
+.chip[aria-pressed=true]{background:var(--c,var(--ink));border-color:var(--c,var(--ink));color:var(--bg)}
+.chip.impc[aria-pressed=true]{background:var(--hl);border-color:var(--hlb);color:var(--ink)}
+.row{display:flex;gap:6px;align-items:center;padding:6px 0}
+.sep{flex:none;width:1px;align-self:stretch;background:var(--line);margin:4px 2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sea);padding-top:env(safe-area-inset-top)}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 6px;max-width:1240px;margin:0 auto}
+.hd h1{font:800 32px/1.05 Overpass,system-ui,sans-serif;margin:0;margin-inline-end:auto}
+#stat{font-size:14px;color:var(--mut)}#stat b{color:var(--ink)}
+#me{min-height:36px;border:1.5px solid var(--ink);border-radius:999px;background:none;padding:2px 12px;font-weight:800;font-size:14px}
+.add{padding:4px 16px 10px}
+#addf{display:flex;gap:6px}
+#inp{flex:1;min-height:50px;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:17px;background:var(--pan)}
+.arw{flex:none;width:42px;height:50px;border:1.5px solid var(--ink);border-radius:12px;background:var(--pan);font-size:22px;font-weight:800;line-height:1}
+#addb{flex:none;width:50px;height:50px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-size:28px;font-weight:800;line-height:1}
+#addopts{flex-wrap:wrap}
+@media(max-width:480px){#addopts{gap:5px}#addopts .chip{padding:4px 9px}#addopts .sep{margin:4px 0}.hd{gap:6px 10px}}
+</style>
+<div class="top">
+  <header class="hd">
+    <h1>To-do</h1>
+    <span id="stat"></span>
+    <button id="me" type="button">Ich: F</button>
+  </header>
+  <section class="add wrap" aria-label="Neue Aufgabe">
+    <form id="addf" autocomplete="off">
+      <input id="inp" placeholder="Aufgabe → Folge · ← Bedingung" enterkeyhint="done" aria-label="Neue Aufgabe">
+      <button type="button" class="arw" data-ins="→" aria-label="Pfeil nach rechts einfügen: danach kommt" title="→ danach (Folgeschritt)">→</button>
+      <button type="button" class="arw" data-ins="←" aria-label="Pfeil nach links einfügen: setzt voraus" title="← setzt voraus (Bedingung kommt zuerst)">←</button>
+      <button id="addb" type="submit" aria-label="Hinzufügen">+</button>
+    </form>
+    <div class="row" id="addopts"></div>
+  </section>
+</div>
+
+<style>
+.filt{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+#fc{display:contents}
+.sortl{display:flex;align-items:center;gap:2px;padding:0 4px 0 12px}
+#sort{border:0;background:transparent;font-weight:600;font-size:14px;min-height:36px;padding:0 4px;cursor:pointer}
+#q{flex:none;width:140px;min-height:40px;border:1.5px solid var(--line);border-radius:999px;padding:4px 14px;background:var(--pan);font-size:16px}
+#note{margin:0 0 4px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--heute) 12%,transparent);font-size:14px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;padding:8px 0 14px;align-items:start}
+.col{background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.col h2{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 14px;background:var(--hc);color:var(--bg);font:800 18px/1.25 Overpass,system-ui,sans-serif}
+.col ul{list-style:none;margin:0;padding:0}
+.empty{margin:0;padding:10px 14px;color:var(--mut);font-size:14px;list-style:none}
+.task{display:flex;align-items:flex-start;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.task.imp{background:var(--hl);box-shadow:inset 4px 0 0 var(--hlb)}
+.task.imp .cur{font-weight:800}
+.ix{color:var(--heute);font-weight:800;margin-inline-end:3px}
+.tick{flex:none;width:44px;height:42px;border:0;background:none;display:grid;place-items:center;padding:0}
+.tick::before{content:'';width:21px;height:21px;box-sizing:border-box;border:2.5px solid var(--hc,var(--mut));border-radius:50%;display:grid;place-items:center;font-size:11px;line-height:1;background:var(--pan)}
+.tick:hover::before{background:color-mix(in srgb,var(--hc,var(--mut)) 22%,var(--pan))}
+.wt .tick::before{content:'⏳';border-style:dashed}
+.bd{flex:1;padding:10px 6px 9px 0;font-size:15px;line-height:1.35;cursor:pointer;overflow-wrap:anywhere}
+.pv{opacity:.28;text-decoration:line-through;font-size:13px;margin-inline-end:6px}
+.wt .cur{font-style:italic;border:1.5px dashed var(--mut);border-radius:6px;padding:0 5px;color:var(--mut)}
+.nx{color:var(--mut);font-size:13px;margin-inline-start:6px}
+.mt{flex:none;display:flex;align-items:center;gap:5px;padding:10px 10px 0 0;font-size:13px;white-space:nowrap}
+.at{font-weight:800;border:1.5px solid var(--monat);color:var(--monat);border-radius:5px;padding:0 4px;line-height:1.35}
+.du{font-style:normal;font-weight:600;color:var(--hc)}.od{font-weight:800}
+.who{font-weight:800;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--line)}
+.who.v{background:var(--fv);color:var(--bg)}
+</style>
+<main class="wrap">
+  <div class="filt" aria-label="Filter und Sortierung">
+    <label class="chip sortl" title="Sortieren innerhalb der Spalten">⇅<select id="sort" aria-label="Sortieren nach"></select></label>
+    <span class="sep"></span>
+    <div id="fc"></div>
+    <input id="q" type="search" placeholder="Suchen" aria-label="Aufgaben durchsuchen">
+  </div>
+  <p id="note" hidden></p>
+  <div class="board" id="board"></div>
+</main>
+
+<style>
+.more{display:grid;gap:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.more summary{list-style:none;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more summary h2::after{content:'▸';margin-inline-start:auto;padding-inline-start:10px}
+.more details[open] summary h2::after{content:'▾'}
+.more summary h2 b{margin-inline-start:6px}
+.h-arch h2{background:var(--line);color:var(--ink)}
+.ar{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 14px;border-top:1px solid var(--line);font-size:14px}
+.ar .tx{flex:1;color:var(--mut)}
+.ar .dt{flex:none;font-size:13px;color:var(--mut);white-space:nowrap}
+.ar button{flex:none;width:40px;height:40px;border:1px solid var(--line);background:none;border-radius:8px}
+.help{padding:4px 16px 14px;font-size:15px}
+.help ul{padding-inline-start:18px;margin:8px 0}
+.help li{margin:4px 0}
+.help code{background:var(--line);border-radius:4px;padding:0 4px;font-size:14px}
+.help h3{font:800 16px/1.3 Overpass,system-ui,sans-serif;margin:14px 0 6px}
+.exs{display:flex;flex-wrap:wrap;gap:6px}
+.exs .chip{white-space:normal;text-align:start;flex:0 1 auto;max-width:100%}
+.legend{font-size:13px;color:var(--mut);margin:0}
+#imp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+</style>
+<section class="wrap more">
+  <details id="ideas" class="col h-idee">
+    <summary><h2>💡 Ideen<b id="nIdee">0</b></h2></summary>
+    <ul id="lIdee"></ul>
+  </details>
+  <details id="arch" class="col h-arch">
+    <summary><h2>Archiv<b id="nArch">0</b></h2></summary>
+    <ul id="lArch"></ul>
+  </details>
+  <details id="help" class="col h-lang">
+    <summary><h2>Eingabe &amp; Daten</h2></summary>
+    <div class="help">
+      <ul>
+        <li><code>→</code> oder <code>-&gt;</code>: danach kommt – z. B. Telefonat und was daraus folgt. <code>A → B</code> heißt erst A, dann B.</li>
+        <li><code>←</code> oder <code>&lt;-</code>: setzt voraus – <code>A ← B</code> heißt A geht erst, wenn B erledigt ist; B steht also zuerst an.</li>
+        <li>Beide Pfeile gibt es als Knöpfe neben dem Eingabefeld.</li>
+        <li><code>warte …</code> am Anfang eines Schritts macht ihn zum Warteschritt ⏳: dein Teil ist erledigt (ausgegraut), die Aufgabe bleibt offen, bis die Antwort da ist.</li>
+        <li><code>!!</code> oder der Knopf „‼ Wichtig“ markiert eine Aufgabe als sehr wichtig – sie wird gelb unterlegt und steht oben.</li>
+        <li><code>@</code> = am Handy/PC machbar · <code>🚗</code> oder <code>auto</code> = außer Haus.</li>
+        <li><code>#haus #familie #arbeit #sonst</code> setzt die Kategorie, sonst gilt die Auswahl unter dem Eingabefeld.</li>
+        <li><code>!heute !morgen !woche !monat !später !idee</code> oder ein Datum wie <code>!20.12.</code> setzt den Zeitpunkt.</li>
+        <li>Kreis antippen = aktuellen Schritt abhaken. Ist es der letzte, geht die Aufgabe ins Archiv – direkt danach kannst du „+ Folge“ oder „⏳ Warten“ antippen.</li>
+        <li>Text antippen öffnet die Aufgabe: Schritte ändern, ergänzen, Zeit, Kategorie, Wichtigkeit, löschen.</li>
+        <li>Die Zeit läuft mit: eine Wochen-Aufgabe rutscht am Fälligkeitstag nach Heute, Überfälliges zeigt „seit n T“.</li>
+      </ul>
+      <p class="legend">Antippen übernimmt ein Beispiel ins Eingabefeld:</p>
+      <div class="exs" id="exs"></div>
+      <h3>Daten sichern</h3>
+      <p class="legend">Die Aufgaben liegen nur in diesem Browser auf diesem Gerät. Ab und zu sichern schützt vor Verlust, z. B. beim Löschen der Browserdaten oder Handywechsel.</p>
+      <div class="row" style="flex-wrap:wrap">
+        <button type="button" class="chip" id="exp">⬇ Sicherung speichern</button>
+        <button type="button" class="chip" id="impb">⬆ Sicherung laden</button>
+        <input type="file" id="imp" accept="application/json,.json" tabindex="-1" aria-hidden="true">
+      </div>
+    </div>
+  </details>
+  <p class="legend">Legende: 🏠 Haus · 👪 Familie · 💼 Arbeit · 📌 Sonstiges · @ am Handy/PC machbar · 🚗 außer Haus · ⏳ wartet auf Antwort · ‼ sehr wichtig (gelb unterlegt) · → danach · ← setzt voraus · F/V angelegt von Fabian/Victoria · T Tage</p>
+</section>
+
+<style>
+.sh{position:fixed;inset:0;background:rgb(0 0 0 / .45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sh[hidden]{display:none}
+.pnl{background:var(--pan);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.sh{align-items:center}.pnl{border-radius:16px}}
+.pnl h3{margin:0 0 4px;font:800 24px/1.1 Overpass,system-ui,sans-serif}
+.lbl{font-size:13px;font-weight:600;color:var(--mut);margin:14px 0 4px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:2px 4px;padding:6px 0;border-bottom:1px solid var(--line)}
+.st input{min-height:44px;border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;background:var(--bg);width:100%}
+.st.dn input{opacity:.4;text-decoration:line-through}
+.st .tick::before{border-color:var(--ink)}
+.st .tick.w::before{content:'⏳';border-style:dashed}
+.st .tick[aria-pressed=true]::before{content:'✓';background:var(--ink);color:var(--bg);border-style:solid;font-size:13px}
+.x{width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:18px}
+.opts{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}
+.mini{min-height:34px;padding:2px 10px;border:1.5px solid var(--line);border-radius:999px;background:none;font-size:13px;font-weight:600}
+.mini[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.wr{flex-wrap:wrap}
+.wr input[type=date]{min-height:40px;border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--bg);font-size:16px}
+.meta2{font-size:13px;color:var(--mut);margin:12px 0 0}
+.foot{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:44px;padding:6px 16px;border-radius:10px;border:1.5px solid var(--line);background:none;font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);margin-inline-start:auto}
+.btn.del{color:var(--heute);border-color:currentColor}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:6px;z-index:30;box-shadow:0 6px 24px rgb(0 0 0 / .25)}
+#toast[hidden]{display:none}
+#toast span{flex:1;font-size:14px}
+#toast button{flex:none;min-height:40px;border:0;border-radius:8px;background:color-mix(in srgb,var(--bg) 20%,transparent);color:var(--bg);padding:2px 10px;font-weight:700;font-size:14px}
+</style>
+<div id="sh" class="sh" hidden><div id="pnl" class="pnl" role="dialog" aria-modal="true" aria-labelledby="shT"></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const KEY='todo.tasks';
+
+const HZ=[['heute','Heute'],['woche','Woche'],['monat','Monat'],['lang','Länger'],['idee','Idee']];
+const HN=Object.fromEntries(HZ);
+const SECT=['heute','woche','monat','lang'];
+const CATS=[['haus','🏠','Haus'],['familie','👪','Familie'],['arbeit','💼','Arbeit'],['sonst','📌','Sonstiges']];
+const CE=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),CN=Object.fromEntries(CATS.map(c=>[c[0],c[2]])),CI=Object.fromEntries(CATS.map((c,i)=>[c[0],i]));
+const SORTS=[['auto','Wichtig + fällig'],['due','Fälligkeit'],['cat','Kategorie'],['new','Neueste zuerst'],['old','Älteste zuerst'],['az','A–Z']];
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const EX=['Handwerker anrufen → Termin eintragen','Mail an Versicherung @ → warte auf Antwort → Unterlagen nachreichen','Kita-Vertrag unterschreiben ← Gebührenbescheid prüfen #familie','Steuererklärung abgeben !! #sonst !monat','Winterreifen wechseln lassen 🚗 #haus','Fortbildung anmelden @ #arbeit !woche','Gartenhaus streichen !idee'];
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const t0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const plus=n=>{const d=t0();d.setDate(d.getDate()+n);return ymd(d)};
+const dd=s=>Math.round((pd(s)-t0())/864e5);
+const dmy=ms=>{const d=new Date(ms);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'};
+const act=t=>t.steps.findIndex(s=>!s.done);
+const cur=t=>t.steps[act(t)]||t.steps[t.steps.length-1];
+
+function bucket(t){if(t.idea)return'idee';if(!t.due)return'lang';const n=dd(t.due);return n<=0?'heute':n<=7?'woche':n<=31?'monat':'lang'}
+function dueFor(h){return h==='heute'?plus(0):h==='morgen'?plus(1):h==='woche'?plus(7):h==='monat'?plus(30):null}
+function dueLabel(t){
+  if(!t.due||t.idea)return'';
+  const n=dd(t.due),d=pd(t.due);
+  if(n<0)return`<i class="du od">seit ${-n} T</i>`;
+  if(n===0)return'';
+  if(n===1)return'<i class="du">morgen</i>';
+  if(n<=7)return`<i class="du">${WD[d.getDay()]}</i>`;
+  return`<i class="du">${pad(d.getDate())}.${pad(d.getMonth()+1)}.</i>`;
+}
+
+let tasks=new Map(),archN=60,D=null,delArm=false;
+let meOv=LS.get('todo.me',null);if(meOv!=='F'&&meOv!=='V')meOv=null;
+let sort=LS.get('todo.sort','auto');if(!SORTS.some(s=>s[0]===sort))sort='auto';
+const F={cat:null,ctx:null,wait:false,imp:false,q:''};
+const add=Object.assign({hz:'woche',cat:'haus',ctx:''},LS.get('todo.add',{}),{imp:false});
+const me=()=>meOv||'F';
+const newStep=(kind,t='')=>({id:uid('s'),t,kind,ctx:'',done:false,doneAt:null});
+
+/* ---------- Eingabe parsen ---------- */
+const HZW={heute:'heute',morgen:'morgen',woche:'woche',monat:'monat','später':'lang',spaeter:'lang','länger':'lang',laenger:'lang',idee:'idee'};
+const CW={haus:'haus',familie:'familie',fam:'familie',arbeit:'arbeit',job:'arbeit',sonst:'sonst',sonstiges:'sonst'};
+const FWD=/\s*(?:-{1,2}>|→|=>)\s*/,BACK=/\s*(?:<-{1,2}|←)\s*/;
+function step(x){
+  x=' '+x+' ';let kind='do',ctx='';
+  if(/^\s*(⏳|warte|warten|wait)(\s|️)/i.test(x))kind='wait';
+  x=x.replace(/[⏳️]/g,' ');
+  if(/\s@(?=\s)/.test(x)||/^\s*@(?=\S)/.test(x)){ctx='pc';x=x.replace(/\s@(?=\s)/g,' ').replace(/^\s*@(?=\S)/,' ')}
+  if(/🚗|🚙/.test(x)||/\s#?auto(?=\s)/.test(x)){ctx='out';x=x.replace(/🚗|🚙/g,' ').replace(/\s#?auto(?=\s)/g,' ')}
+  x=x.replace(/\s+/g,' ').trim();
+  if(!x&&kind!=='wait')return null;
+  return{id:uid('s'),t:x||'Antwort abwarten',kind,ctx:kind==='wait'?'':ctx,done:false,doneAt:null};
+}
+function parse(raw){
+  let s=' '+raw.replace(/\s+/g,' ')+' ',cat=null,hz=null,due=null,imp=false;
+  s=s.replace(/\s(?:!!+|‼️?)(?=\s)/g,()=>{imp=true;return' '});
+  s=s.replace(/\s#([a-zäöü]+)(?=\s)/gi,(m,w)=>{const c=CW[w.toLowerCase()];if(c){cat=c;return' '}return m});
+  s=s.replace(/\s!([a-zäöü]+)(?=\s)/gi,(m,w)=>{const h=HZW[w.toLowerCase()];if(h){hz=h;return' '}return m});
+  s=s.replace(/\s!(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s)/g,(m,d,mo,y)=>{
+    const yy=y?(+y<100?2000+(+y):+y):new Date().getFullYear();
+    let dt=new Date(yy,mo-1,+d);if(!y&&dt<t0())dt=new Date(yy+1,mo-1,+d);
+    if(isNaN(dt))return m;due=ymd(dt);return' ';
+  });
+  // "A → B" = erst A, dann B · "A ← B" = A setzt B voraus, also erst B
+  const steps=s.split(FWD).flatMap(g=>g.split(BACK).reverse()).map(step).filter(Boolean);
+  return{steps,cat,hz,due,imp};
+}
+
+/* ---------- Daten ---------- */
+function norm(id,d){
+  if(typeof id!=='string'||!id||!d||typeof d!=='object')return null;
+  const steps=(Array.isArray(d.steps)?d.steps:[]).filter(s=>s&&typeof s==='object').map((s,i)=>({id:String(s.id||'s'+i),t:String(s.t??''),kind:s.kind==='wait'?'wait':'do',ctx:s.ctx==='pc'||s.ctx==='out'?s.ctx:'',done:!!s.done,doneAt:typeof s.doneAt==='number'?s.doneAt:null}));
+  if(!steps.length)return null;
+  return{id,steps,cat:CE[d.cat]?d.cat:'sonst',imp:!!d.imp,idea:!!d.idea,due:typeof d.due==='string'&&/^\d{4}-\d\d-\d\d$/.test(d.due)?d.due:null,by:d.by==='V'?'V':'F',created:+d.created||0,updated:+d.updated||0,done:!!d.done||steps.every(s=>s.done),doneAt:typeof d.doneAt==='number'?d.doneAt:null};
+}
+function load(){
+  tasks=new Map();
+  const a=LS.get(KEY,[]);
+  (Array.isArray(a)?a:[]).forEach(d=>{const t=norm(d&&d.id,d);if(t)tasks.set(t.id,t)});
+}
+function store(){
+  if(!LS.set(KEY,[...tasks.values()])){const n=$('#note');n.textContent='Speichern im Browser klappt gerade nicht (privater Modus oder Speicher voll?) – Änderungen gehen beim Schließen verloren.';n.hidden=false}
+}
+function persist(t){t.updated=Date.now();tasks.set(t.id,clone(t));store();render()}
+function remove(id,silent){
+  const t=tasks.get(id);if(!t)return;
+  tasks.delete(id);store();render();
+  if(!silent)toast('Gelöscht',[['↶','Rückgängig',()=>persist(clone(t))]]);
+}
+
+/* ---------- Aktionen ---------- */
+function create(raw){
+  const p=parse(raw);if(!p.steps.length)return false;
+  const h=p.hz||(p.due?null:add.hz);
+  if(add.ctx&&p.steps[0].kind==='do'&&!p.steps[0].ctx)p.steps[0].ctx=add.ctx;
+  const now=Date.now();
+  const t={id:uid('t'),steps:p.steps,cat:p.cat||add.cat,imp:p.imp||add.imp,idea:h==='idee'&&!p.due,due:p.due||dueFor(h),by:me(),created:now,updated:now,done:false,doneAt:null};
+  if(add.imp){add.imp=false;drawAdd()}
+  persist(t);
+  toast((t.imp?'‼ ':'')+'Neu: '+HN[bucket(t)],[['↶','Rückgängig',()=>remove(t.id,true)]]);
+  return true;
+}
+function tick(id){
+  const o=tasks.get(id);if(!o)return;
+  const before=clone(o),t=clone(o),i=act(t);if(i<0)return;
+  t.steps[i].done=true;t.steps[i].doneAt=Date.now();
+  const j=act(t);
+  if(j<0){
+    t.done=true;t.doneAt=Date.now();persist(t);
+    toast('Erledigt → Archiv',[['+ Folge','Folgeschritt anlegen',()=>follow(id)],['⏳ Warten','Auf Antwort warten',()=>waitOn(id)],['↶','Rückgängig',()=>persist(before)]]);
+  }else{
+    persist(t);const n=t.steps[j];
+    toast((n.kind==='wait'?'Jetzt warten: ':'Weiter: ')+n.t,[['↶','Rückgängig',()=>persist(before)]]);
+  }
+}
+function follow(id){const o=tasks.get(id);if(!o)return;const t=clone(o);t.steps.push(newStep('do'));openSheet(t,true)}
+function waitOn(id){
+  const o=tasks.get(id);if(!o)return;
+  const t=clone(o);t.steps.push(newStep('wait','Antwort abwarten'));t.done=false;t.doneAt=null;persist(t);
+  toast('Wartet jetzt – Text antippen zum Ändern.');
+}
+function restore(id){
+  const o=tasks.get(id);if(!o)return;
+  const t=clone(o),k=t.steps.length-1;
+  t.steps[k].done=false;t.steps[k].doneAt=null;t.done=false;t.doneAt=null;persist(t);
+  toast('Zurück in '+HN[bucket(t)]);
+}
+
+/* ---------- Darstellung ---------- */
+function match(t){
+  if(F.cat&&t.cat!==F.cat)return false;
+  const s=cur(t);
+  if(F.ctx&&s.ctx!==F.ctx)return false;
+  if(F.wait&&s.kind!=='wait')return false;
+  if(F.imp&&!t.imp)return false;
+  if(F.q){const q=F.q.toLowerCase();if(!t.steps.some(x=>x.t.toLowerCase().includes(q)))return false}
+  return true;
+}
+function byDue(a,b){
+  if(a.due!==b.due){if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1}
+  return a.created-b.created;
+}
+function cmp(a,b){
+  const wa=cur(a).kind==='wait',wb=cur(b).kind==='wait';
+  if(wa!==wb)return wa?1:-1;
+  if(sort==='auto'){if(a.imp!==b.imp)return a.imp?-1:1;return byDue(a,b)}
+  if(sort==='due')return byDue(a,b);
+  if(sort==='cat')return CI[a.cat]-CI[b.cat]||byDue(a,b);
+  if(sort==='new')return b.created-a.created;
+  if(sort==='old')return a.created-b.created;
+  return cur(a).t.localeCompare(cur(b).t,'de',{sensitivity:'base'});
+}
+function row(t){
+  const i=act(t),s=cur(t),w=s.kind==='wait';
+  const prev=t.steps.slice(0,i).map(x=>`<span class="pv">${esc(x.t)}</span>`).join('');
+  const rest=t.steps.slice(i+1);
+  const nx=rest.length?`<span class="nx">→ ${rest[0].kind==='wait'?'⏳ ':''}${esc(rest[0].t)}${rest.length>1?' +'+(rest.length-1):''}</span>`:'';
+  const ctx=s.ctx==='pc'?'<b class="at" title="Am Handy/PC machbar">@</b>':s.ctx==='out'?'<span title="Außer Haus">🚗</span>':'';
+  return`<li class="task${w?' wt':''}${t.imp?' imp':''}" data-id="${esc(t.id)}"><button type="button" class="tick" data-a="tick" aria-label="${w?'Antwort ist da: ':'Abhaken: '}${esc(s.t)}"></button><div class="bd" data-a="open">${t.imp?'<span class="ix" title="Sehr wichtig">‼</span>':''}${prev}<span class="cur">${esc(s.t)}</span>${nx}</div><span class="mt">${ctx}<span title="${esc(CN[t.cat])}">${CE[t.cat]}</span>${dueLabel(t)}<b class="who${t.by==='V'?' v':''}" title="Angelegt von ${t.by==='V'?'Victoria':'Fabian'}">${t.by}</b></span></li>`;
+}
+function arow(t){
+  return`<li class="ar" data-id="${esc(t.id)}"><span class="tx">✓ ${t.steps.map(s=>esc(s.t)).join(' → ')}</span><span class="dt">${t.doneAt?dmy(t.doneAt)+' · ':''}${CE[t.cat]} ${t.by}</span><button type="button" data-a="restore" aria-label="Zurück in die Liste" title="Zurück in die Liste">↶</button><button type="button" data-a="del" aria-label="Endgültig löschen" title="Endgültig löschen">✕</button></li>`;
+}
+function drawFilters(live){
+  const n=k=>live.filter(t=>t.cat===k).length;
+  const nc=k=>live.filter(t=>cur(t).ctx===k).length;
+  const nw=live.filter(t=>cur(t).kind==='wait').length,ni=live.filter(t=>t.imp).length;
+  $('#fc').innerHTML=`<button type="button" class="chip" data-a="fcat" data-v="" aria-pressed="${!F.cat}">Alle ${live.length}</button>`+
+    CATS.map(([k,e,nm])=>`<button type="button" class="chip" data-a="fcat" data-v="${k}" aria-pressed="${F.cat===k}" title="${nm}">${e} ${n(k)}</button>`).join('')+
+    `<span class="sep"></span><button type="button" class="chip impc" data-a="fimp" aria-pressed="${F.imp}" title="Nur sehr Wichtiges">‼ ${ni}</button>`+
+    `<button type="button" class="chip" data-a="fctx" data-v="pc" aria-pressed="${F.ctx==='pc'}" title="Am Handy/PC machbar">@ ${nc('pc')}</button>`+
+    `<button type="button" class="chip" data-a="fctx" data-v="out" aria-pressed="${F.ctx==='out'}" title="Außer Haus">🚗 ${nc('out')}</button>`+
+    `<button type="button" class="chip" data-a="fwait" aria-pressed="${F.wait}" title="Wartet auf Antwort">⏳ ${nw}</button>`;
+}
+function render(){
+  const open=[],arch=[];
+  tasks.forEach(t=>(t.done?arch:open).push(t));
+  const G={heute:[],woche:[],monat:[],lang:[],idee:[]};
+  open.filter(match).forEach(t=>G[bucket(t)].push(t));
+  Object.values(G).forEach(a=>a.sort(cmp));
+  $('#board').innerHTML=SECT.map(k=>`<section class="col h-${k}"><h2>${HN[k]}<b>${G[k].length}</b></h2>${G[k].length?`<ul>${G[k].map(row).join('')}</ul>`:'<p class="empty">Nichts offen</p>'}</section>`).join('');
+  $('#nIdee').textContent=G.idee.length;
+  $('#lIdee').innerHTML=G.idee.length?G.idee.map(row).join(''):'<li class="empty">Keine Ideen</li>';
+  arch.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  $('#nArch').textContent=arch.length;
+  $('#lArch').innerHTML=arch.length?arch.slice(0,archN).map(arow).join('')+(arch.length>archN?`<li class="empty"><button type="button" class="chip" data-a="more">Weitere ${arch.length-archN} zeigen</button></li>`:''):'<li class="empty">Noch nichts erledigt</li>';
+  const live=open.filter(t=>!t.idea);
+  const nh=live.filter(t=>bucket(t)==='heute').length,nw=live.filter(t=>cur(t).kind==='wait').length,ni=live.filter(t=>t.imp).length;
+  $('#stat').innerHTML=`<b>${live.length}</b> offen · <b>${nh}</b> heute · <b>${ni}</b> ‼ · <b>${nw}</b> ⏳`;
+  drawFilters(live);
+}
+function drawAdd(){
+  $('#addopts').innerHTML=HZ.map(([k,n])=>`<button type="button" class="chip hc h-${k}" style="--c:var(--hc)" data-a="ahz" data-v="${k}" aria-pressed="${add.hz===k}">${n}</button>`).join('')+
+    '<span class="sep"></span>'+CATS.map(([k,e,n])=>`<button type="button" class="chip" data-a="acat" data-v="${k}" aria-pressed="${add.cat===k}" title="${n}" aria-label="${n}">${e}</button>`).join('')+
+    `<span class="sep"></span><button type="button" class="chip" data-a="actx" data-v="pc" aria-pressed="${add.ctx==='pc'}" title="Am Handy/PC machbar">@</button><button type="button" class="chip" data-a="actx" data-v="out" aria-pressed="${add.ctx==='out'}" title="Außer Haus">🚗</button>`+
+    `<button type="button" class="chip impc" data-a="aimp" aria-pressed="${add.imp}" title="Nächste Aufgabe als sehr wichtig anlegen">‼ Wichtig</button>`;
+}
+function saveAdd(){LS.set('todo.add',{hz:add.hz,cat:add.cat,ctx:add.ctx});drawAdd()}
+function drawMe(){const b=$('#me');b.textContent='Ich: '+me();b.title='Neue Aufgaben werden als ('+me()+') angelegt – antippen zum Umstellen'}
+let tT;
+function hideToast(){$('#toast').hidden=true}
+function toast(msg,acts=[]){
+  const el=$('#toast');el.textContent='';
+  const sp=document.createElement('span');sp.textContent=msg;el.append(sp);
+  acts.forEach(([l,lab,f])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('aria-label',lab);b.title=lab;b.onclick=()=>{hideToast();f()};el.append(b)});
+  el.hidden=false;clearTimeout(tT);tT=setTimeout(hideToast,acts.length?7000:3500);
+}
+
+/* ---------- Bearbeiten ---------- */
+function openSheet(t,focusLast){D=clone(t);delArm=false;drawSheet();$('#sh').hidden=false;if(focusLast)focusAt(D.steps.length-1)}
+function closeSheet(){$('#sh').hidden=true;D=null}
+function focusAt(i){const ins=$('#pnl').querySelectorAll('.st input');if(ins[i])ins[i].focus()}
+function drawSheet(){
+  const b=bucket(D);
+  $('#pnl').innerHTML=`<h3 id="shT">Aufgabe</h3>
+  <div class="lbl">Schritte – von oben nach unten</div>
+  ${D.steps.map((s,i)=>`<div class="st${s.done?' dn':''}" data-i="${i}">
+    <button type="button" class="tick${s.kind==='wait'?' w':''}" data-s="tog" aria-pressed="${s.done}" aria-label="Schritt ${i+1} ${s.done?'wieder öffnen':'abhaken'}"></button>
+    <input value="${esc(s.t)}" data-s="txt" aria-label="Schritt ${i+1}" placeholder="${s.kind==='wait'?'Worauf wartest du?':'Was ist zu tun?'}" enterkeyhint="done">
+    <button type="button" class="x" data-s="rm" aria-label="Schritt ${i+1} löschen">✕</button>
+    <div class="opts"><button type="button" class="mini" data-s="kind" aria-pressed="${s.kind==='wait'}">⏳ Warten</button><button type="button" class="mini" data-s="ctx" data-v="pc" aria-pressed="${s.ctx==='pc'}">@ Handy/PC</button><button type="button" class="mini" data-s="ctx" data-v="out" aria-pressed="${s.ctx==='out'}">🚗 Außer Haus</button></div>
+  </div>`).join('')}
+  <div class="row wr"><button type="button" class="mini" data-s="addpre">← Bedingung davor</button><button type="button" class="mini" data-s="addstep">→ Folgeschritt</button><button type="button" class="mini" data-s="addwait">+ ⏳ Warteschritt</button></div>
+  <div class="lbl">Wichtigkeit</div>
+  <div class="row wr"><button type="button" class="chip impc" data-s="imp" aria-pressed="${D.imp}">‼ Sehr wichtig</button></div>
+  <div class="lbl">Wann</div>
+  <div class="row wr">${HZ.map(([k,n])=>`<button type="button" class="chip hc h-${k}" style="--c:var(--hc)" data-s="hz" data-v="${k}" aria-pressed="${b===k}">${n}</button>`).join('')}<input type="date" data-s="date" value="${D.due&&!D.idea?esc(D.due):''}" aria-label="Fällig am"></div>
+  <div class="lbl">Kategorie</div>
+  <div class="row wr">${CATS.map(([k,e,n])=>`<button type="button" class="chip" data-s="cat" data-v="${k}" aria-pressed="${D.cat===k}">${e} ${n}</button>`).join('')}</div>
+  <div class="lbl">Angelegt von</div>
+  <div class="row wr">${['F','V'].map(x=>`<button type="button" class="chip" data-s="by" data-v="${x}" aria-pressed="${D.by===x}">(${x}) ${x==='F'?'Fabian':'Victoria'}</button>`).join('')}</div>
+  <p class="meta2">${D.created?'Angelegt am '+dmy(D.created):''}</p>
+  <div class="foot"><button type="button" class="btn del" data-s="delete">${delArm?'Wirklich löschen?':'Löschen'}</button><button type="button" class="btn" data-s="cancel">Abbrechen</button><button type="button" class="btn pri" data-s="save">Speichern</button></div>`;
+}
+function saveSheet(){
+  const t=clone(D);
+  t.steps=t.steps.map(s=>({...s,t:s.t.trim()})).filter(s=>s.t);
+  if(!t.steps.length){toast('Mindestens ein Schritt – oder Löschen.');return}
+  const isOpen=act(t)>=0;
+  if(isOpen){t.done=false;t.doneAt=null}else if(!t.done){t.done=true;t.doneAt=Date.now()}
+  closeSheet();persist(t);
+  if(!isOpen)toast('Erledigt → Archiv');
+}
+const pnl=$('#pnl');
+pnl.addEventListener('input',e=>{const el=e.target;if(D&&el.dataset.s==='txt')D.steps[+el.closest('.st').dataset.i].t=el.value});
+pnl.addEventListener('change',e=>{const el=e.target;if(D&&el.dataset.s==='date'){D.due=el.value||null;D.idea=false;drawSheet()}});
+pnl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.s==='txt'){e.preventDefault();saveSheet()}});
+pnl.addEventListener('click',e=>{
+  const b=e.target.closest('[data-s]');if(!b||!D)return;
+  const s=b.dataset.s,st=b.closest('.st'),i=st?+st.dataset.i:-1;
+  if(s==='txt'||s==='date')return;
+  if(s!=='delete')delArm=false;
+  if(s==='tog'){const x=D.steps[i];x.done=!x.done;x.doneAt=x.done?Date.now():null}
+  else if(s==='rm')D.steps.splice(i,1);
+  else if(s==='kind'){const x=D.steps[i];x.kind=x.kind==='wait'?'do':'wait';if(x.kind==='wait')x.ctx=''}
+  else if(s==='ctx'){const x=D.steps[i];x.ctx=x.ctx===b.dataset.v?'':b.dataset.v;if(x.ctx)x.kind='do'}
+  else if(s==='addstep'||s==='addwait'){D.steps.push(newStep(s==='addwait'?'wait':'do',s==='addwait'?'Antwort abwarten':''));drawSheet();focusAt(D.steps.length-1);return}
+  else if(s==='addpre'){let k=act(D);if(k<0)k=D.steps.length;D.steps.splice(k,0,newStep('do'));drawSheet();focusAt(k);return}
+  else if(s==='imp')D.imp=!D.imp;
+  else if(s==='hz'){const v=b.dataset.v;D.idea=v==='idee';D.due=dueFor(v)}
+  else if(s==='cat')D.cat=b.dataset.v;
+  else if(s==='by')D.by=b.dataset.v;
+  else if(s==='delete'){if(!delArm){delArm=true}else{const id=D.id;closeSheet();remove(id);return}}
+  else if(s==='cancel'){closeSheet();return}
+  else if(s==='save'){saveSheet();return}
+  drawSheet();
+});
+$('#sh').addEventListener('click',e=>{if(e.target.id==='sh')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&D)closeSheet()});
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,li=b.closest('[data-id]'),id=li?li.dataset.id:null,v=b.dataset.v;
+  if(a==='tick')tick(id);
+  else if(a==='open'){const t=tasks.get(id);if(t)openSheet(t)}
+  else if(a==='restore')restore(id);
+  else if(a==='del')remove(id);
+  else if(a==='more'){archN+=100;render()}
+  else if(a==='ahz'){add.hz=v;saveAdd()}
+  else if(a==='acat'){add.cat=v;saveAdd()}
+  else if(a==='actx'){add.ctx=add.ctx===v?'':v;saveAdd()}
+  else if(a==='aimp'){add.imp=!add.imp;drawAdd()}
+  else if(a==='fcat'){F.cat=!v||F.cat===v?null:v;render()}
+  else if(a==='fctx'){F.ctx=F.ctx===v?null:v;render()}
+  else if(a==='fwait'){F.wait=!F.wait;render()}
+  else if(a==='fimp'){F.imp=!F.imp;render()}
+  else if(a==='ex'){const i=$('#inp');i.value=v;i.focus()}
+});
+// Pfeil-Knöpfe: fügen an der Cursorposition ein, ohne dass die Tastatur zugeht
+document.querySelectorAll('[data-ins]').forEach(b=>{
+  ['mousedown','pointerdown'].forEach(ev=>b.addEventListener(ev,e=>e.preventDefault()));
+  b.addEventListener('click',()=>{
+    const i=$('#inp'),v=i.value,s=i.selectionStart??v.length,en=i.selectionEnd??s,txt=b.dataset.ins;
+    const pre=v.slice(0,s).replace(/\s+$/,''),post=v.slice(en).replace(/^\s+/,'');
+    i.value=(pre?pre+' ':'')+txt+' '+post;
+    const pos=(pre?pre.length+1:0)+txt.length+1;
+    i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}
+  });
+});
+$('#addf').addEventListener('submit',e=>{
+  e.preventDefault();const i=$('#inp'),v=i.value;
+  if(!v.trim())return;
+  if(create(v))i.value='';
+  i.focus();
+});
+$('#q').addEventListener('input',e=>{F.q=e.target.value.trim();render()});
+$('#sort').innerHTML=SORTS.map(([k,n])=>`<option value="${k}"${k===sort?' selected':''}>${n}</option>`).join('');
+$('#sort').addEventListener('change',e=>{sort=e.target.value;LS.set('todo.sort',sort);render()});
+$('#me').addEventListener('click',()=>{meOv=me()==='F'?'V':'F';LS.set('todo.me',meOv);drawMe();toast('Neue Aufgaben werden als ('+meOv+') angelegt.')});
+$('#exs').innerHTML=EX.map(x=>`<button type="button" class="chip" data-a="ex" data-v="${esc(x)}">${esc(x)}</button>`).join('');
+
+/* ---------- Sichern ---------- */
+$('#exp').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify({app:'todo',v:1,at:new Date().toISOString(),tasks:[...tasks.values()]},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='todo-sicherung-'+ymd(new Date())+'.json';
+  document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+  toast('Sicherung gespeichert');
+});
+$('#impb').addEventListener('click',()=>$('#imp').click());
+$('#imp').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  f.text().then(txt=>{
+    const j=JSON.parse(txt),arr=Array.isArray(j)?j:j&&j.tasks;let n=0;
+    (Array.isArray(arr)?arr:[]).forEach(d=>{const t=norm(d&&d.id,d);if(!t)return;const o=tasks.get(t.id);if(!o||(t.updated||0)>=(o.updated||0)){tasks.set(t.id,t);n++}});
+    store();render();toast(n+' Aufgaben übernommen');
+  }).catch(()=>toast('Datei nicht lesbar')).finally(()=>{e.target.value=''});
+});
+
+/* ---------- Start ---------- */
+load();drawAdd();drawMe();render();
+if(!tasks.size)$('#help').open=true;
+window.addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
+setInterval(render,600000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

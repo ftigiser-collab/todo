@@ -39,6 +39,8 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 6px;max-width:1240px;margin:0 auto}
 .hd h1{font:800 32px/1.05 Overpass,system-ui,sans-serif;margin:0;margin-inline-end:auto}
 #stat{font-size:14px;color:var(--mut)}#stat b{color:var(--ink)}
+#bell{width:40px;height:36px;border:1.5px solid var(--ink);border-radius:999px;background:none;font-size:16px;padding:0}
+#bell.off{opacity:.45}
 #me{min-height:36px;border:1.5px solid var(--ink);border-radius:999px;background:none;padding:2px 12px;font-weight:800;font-size:14px}
 .add{padding:4px 16px 10px}
 #addf{display:flex;gap:6px}
@@ -52,6 +54,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
   <header class="hd">
     <h1>To-do</h1>
     <span id="stat"></span>
+    <button id="bell" type="button" aria-label="Erinnerungen" title="Erinnerungen">🔔</button>
     <button id="me" type="button">Ich: F</button>
   </header>
   <section class="add wrap" aria-label="Neue Aufgabe">
@@ -128,6 +131,10 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .exs .chip{white-space:normal;text-align:start;flex:0 1 auto;max-width:100%}
 .legend{font-size:13px;color:var(--mut);margin:0}
 #imp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.opt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;font-size:15px}
+.opt input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
+.opt input[type=time]{min-height:40px;border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--bg);font-size:16px}
+#remInfo{font-weight:600;color:var(--ink)}
 </style>
 <section class="wrap more">
   <details id="ideas" class="col h-idee">
@@ -137,6 +144,19 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
   <details id="arch" class="col h-arch">
     <summary><h2>Archiv<b id="nArch">0</b></h2></summary>
     <ul id="lArch"></ul>
+  </details>
+  <details id="rem" class="col h-monat">
+    <summary><h2>🔔 Erinnerungen<b id="remSt">aus</b></h2></summary>
+    <div class="help">
+      <div class="row wr">
+        <button type="button" class="chip" id="remOn" aria-pressed="false">Erinnerungen einschalten</button>
+        <button type="button" class="chip" id="remTest">Jetzt testen</button>
+      </div>
+      <label class="opt"><input type="checkbox" id="remImp" checked> ‼ Wichtige Aufgaben täglich ab <input type="time" id="remTime" value="06:30" aria-label="Uhrzeit"></label>
+      <label class="opt"><input type="checkbox" id="remOd" checked> ⏰ Überfällige Aufgaben, einmal am Tag</label>
+      <p class="legend" id="remInfo"></p>
+      <p class="legend">So läuft's: Ohne Server prüft das Handy im Hintergrund, wann genau entscheidet Chrome (meist ein- bis mehrmals am Tag). Die Nachricht zu den wichtigen Aufgaben kommt deshalb bei der ersten Prüfung nach der eingestellten Uhrzeit, nicht minutengenau. Voraussetzung: Android mit Chrome und die App über „Zum Startbildschirm hinzufügen“ installiert. Auf dem iPhone gibt es keine Hintergrundprüfung. Zwischen 22 Uhr und der eingestellten Uhrzeit kommt nichts.</p>
+    </div>
   </details>
   <details id="help" class="col h-lang">
     <summary><h2>Eingabe &amp; Daten</h2></summary>
@@ -165,7 +185,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
       </div>
     </div>
   </details>
-  <p class="legend">Legende: 🏠 Haus · 👪 Familie · 💼 Arbeit · 📌 Sonstiges · @ am Handy/PC machbar · 🚗 außer Haus · ⏳ wartet auf Antwort · ‼ sehr wichtig (gelb unterlegt) · → danach · ← setzt voraus · F/V angelegt von Fabian/Victoria · T Tage</p>
+  <p class="legend">Legende: 🏠 Haus · 👪 Familie · 💼 Arbeit · 📌 Sonstiges · @ am Handy/PC machbar · 🚗 außer Haus · ⏳ wartet auf Antwort · ⏰ überfällig · ‼ sehr wichtig (gelb unterlegt) · → danach · ← setzt voraus · F/V angelegt von Fabian/Victoria · T Tage</p>
 </section>
 
 <style>
@@ -289,7 +309,12 @@ function load(){
   const a=LS.get(KEY,[]);
   (Array.isArray(a)?a:[]).forEach(d=>{const t=norm(d&&d.id,d);if(t)tasks.set(t.id,t)});
 }
+/* Spiegel in IndexedDB – den kann der Service Worker im Hintergrund lesen */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('todo',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const idbSet=(k,v)=>idb().then(db=>new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>{db.close();res()};tx.onerror=()=>{db.close();rej(tx.error)}}));
+const mirror=()=>idbSet('tasks',[...tasks.values()].map(clone)).catch(()=>{});
 function store(){
+  mirror();
   if(!LS.set(KEY,[...tasks.values()])){const n=$('#note');n.textContent='Speichern im Browser klappt gerade nicht (privater Modus oder Speicher voll?) – Änderungen gehen beim Schließen verloren.';n.hidden=false}
 }
 function persist(t){t.updated=Date.now();tasks.set(t.id,clone(t));store();render()}
@@ -538,14 +563,72 @@ $('#imp').addEventListener('change',e=>{
   }).catch(()=>toast('Datei nicht lesbar')).finally(()=>{e.target.value=''});
 });
 
+/* ---------- Erinnerungen ---------- */
+let rem=Object.assign({on:false,time:'06:30',imp:true,od:true},LS.get('todo.rem',{}));
+if(!/^\d\d:\d\d$/.test(rem.time))rem.time='06:30';
+const hasN='Notification' in window;
+const swReady=()=>'serviceWorker' in navigator&&isSecureContext?Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),4000))]):Promise.resolve(null);
+async function syncReg(on){
+  const reg=await swReady();if(!reg)return'nosw';
+  if(!('periodicSync' in reg))return'nosupport';
+  try{
+    if(!on){await reg.periodicSync.unregister('todo-check');return''}
+    const st=await navigator.permissions.query({name:'periodic-background-sync'});
+    if(st.state!=='granted')return'denied';
+    await reg.periodicSync.register('todo-check',{minInterval:60*60*1000});
+    return'ok';
+  }catch(e){return'denied'}
+}
+function drawRem(s){
+  $('#remSt').textContent=rem.on?'an':'aus';
+  $('#bell').classList.toggle('off',!rem.on);
+  const b=$('#remOn');b.textContent=rem.on?'Erinnerungen ausschalten':'Erinnerungen einschalten';b.setAttribute('aria-pressed',rem.on);
+  $('#remImp').checked=rem.imp;$('#remOd').checked=rem.od;$('#remTime').value=rem.time;
+  let m='';
+  if(!hasN)m='Dieser Browser kann keine Benachrichtigungen anzeigen.';
+  else if(Notification.permission==='denied')m='Benachrichtigungen sind für diese App blockiert – in den Handy-Einstellungen bei Chrome bzw. der App erlauben.';
+  else if(rem.on&&s==='ok')m='✓ Aktiv: Hintergrundprüfung läuft.';
+  else if(rem.on&&s==='denied')m='Hintergrundprüfung nicht erlaubt – App erst über Chrome installieren („Zum Startbildschirm hinzufügen“) und von dort öffnen.';
+  else if(rem.on&&s==='nosupport')m='Dieser Browser kann nicht im Hintergrund prüfen (geht nur mit Chrome, installierte App). Nachrichten kommen hier nur, solange die App offen im Hintergrund liegt.';
+  else if(rem.on&&s==='nosw')m='Erinnerungen gehen nur in der veröffentlichten App (GitHub-Link), nicht in einer lokalen Kopie.';
+  $('#remInfo').textContent=m;$('#remInfo').hidden=!m;
+}
+async function applyRem(){
+  LS.set('todo.rem',rem);await idbSet('rem',{...rem}).catch(()=>{});
+  drawRem(await syncReg(rem.on));
+}
+async function askN(){
+  if(!hasN){toast('Dieser Browser kann keine Benachrichtigungen anzeigen.');return false}
+  const p=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(p!=='granted'){toast('Benachrichtigungen wurden nicht erlaubt.');drawRem('');return false}
+  return true;
+}
+$('#remOn').addEventListener('click',async()=>{if(!rem.on){if(!await askN())return;rem.on=true}else rem.on=false;applyRem()});
+$('#remImp').addEventListener('change',e=>{rem.imp=e.target.checked;applyRem()});
+$('#remOd').addEventListener('change',e=>{rem.od=e.target.checked;applyRem()});
+$('#remTime').addEventListener('change',e=>{if(/^\d\d:\d\d$/.test(e.target.value)){rem.time=e.target.value;applyRem()}});
+$('#remTest').addEventListener('click',async()=>{
+  if(!await askN())return;
+  await mirror();await idbSet('rem',{...rem}).catch(()=>{});
+  const reg=await swReady();
+  if(!reg||!reg.active){toast('Test geht nur in der veröffentlichten App.');return}
+  reg.active.postMessage({type:'check',force:true});
+  toast('Test gesendet – Nachricht sollte gleich erscheinen.');
+});
+$('#bell').addEventListener('click',()=>{const d=$('#rem');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})});
+// Liegt die App offen im Hintergrund, prüft sie zusätzlich alle 15 Minuten
+setInterval(()=>{if(rem.on&&document.hidden&&navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'check'})},15*60000);
+
 /* ---------- Start ---------- */
-load();drawAdd();drawMe();render();
+load();drawAdd();drawMe();render();mirror();
+idbSet('rem',{...rem}).catch(()=>{});
+drawRem('');if(rem.on)syncReg(true).then(drawRem);
 if(!tasks.size)$('#help').open=true;
 window.addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
 setInterval(render,600000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
